@@ -1,0 +1,9 @@
+{% autoescape off %}You are generating exercises for practicing irregular English verbs.
+
+You need to generate a multiple choice, fill-in-the-blank sentence containing "{{ variant }}", the {{ form_type_label }} of the verb "to {{ base }}". Return your response as JSON containing:
+- a fragment of the complete sentence that will appear before {{ variant }}
+- a fragment of the complete sentence that will appear after {{ variant }}
+- 3 plausible but incorrect alternative answers
+  - these might be the regular conjugation that is not correct in this context, the same conjugation but for a different irregular verb, a different conjugation but for the same verb, a false friend someone might think is the correct answer from another language etc.
+  - Do NOT include incorrect choices that would still make a grammatically valid sentence if used instead of the correct choice, as this is confusing to users - e.g. do not include "flew" as an invalid choice if `sentence_pre` is "The aeroplane" and the correct choice is "soared", as both "The aeroplane flew" and "The aeroplane soared" are grammatically valid sentences.
+  {% if alternative_variants %}- Also do NOT include {{ alternative_variants|join:" OR " }} here as {% if alternative_variants|length == 1 %}this is an alternative form of this verb that is valid but not what we are currently testing{% else %}these are alternative forms of this verb that are valid but not what we are currently testing{% endif %}.{% endif %}{% endautoescape %}
