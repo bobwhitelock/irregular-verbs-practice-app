@@ -1,0 +1,80 @@
+vars: {
+  d2-config: {
+    layout-engine: elk
+  }
+}
+
+Verb: {
+  shape: sql_table
+  base: varchar
+  rarity: "enum(common, uncommon, rare)"
+}
+
+VerbForm: {
+  shape: sql_table
+  type: "enum(past_simple, past_participle, third_person_singular, gerund)"
+}
+
+VerbFormVariant: {
+  shape: sql_table
+  value: varchar
+}
+
+ExerciseAttempt: {
+  shape: sql_table
+  timestamp: datetime
+  answer: varchar
+  is_correct: bool
+  ai_feedback: nullable varchar # Only present when incorrect.
+}
+
+Exercise: {
+  shape: sql_table
+  # We could determine this dynamically - but this saves it in case the
+  # criteria for what counts as what difficulty later change.
+  difficulty: "enum(easy, medium, hard)"
+  # Discriminator identifying which concrete subtype table to look up, since
+  # multi-table inheritance doesn't track this automatically.
+  exercise_type: "enum(fill_blank, rewrite_sentence, multiple_choice, free_text)"
+}
+
+FillBlankExercise: {
+  shape: sql_table
+  # This and other faded exercises below, are planned for but will not be
+  # implemented in initial version.
+  style.opacity: 0.5
+  sentence_pre: varchar
+  sentence_post: varchar
+}
+
+RewriteSentenceExercise: {
+  shape: sql_table
+  style.opacity: 0.5
+  sentence: varchar
+}
+
+MultipleChoiceExercise: {
+  shape: sql_table
+  sentence_pre: varchar
+  sentence_post: varchar
+  incorrect_choice_1: varchar
+  incorrect_choice_2: varchar
+  incorrect_choice_3: varchar
+}
+
+FreeTextExercise: {
+  shape: sql_table
+  style.opacity: 0.5
+  prompt: varchar
+}
+
+Exercise <- FillBlankExercise: inherits
+Exercise <- RewriteSentenceExercise: inherits
+Exercise <- MultipleChoiceExercise: inherits
+Exercise <- FreeTextExercise: inherits
+
+MultipleChoiceExercise -> VerbFormVariant: correct choice
+VerbForm -> Verb
+VerbFormVariant -> VerbForm
+ExerciseAttempt -> Exercise
+Exercise -> VerbForm
