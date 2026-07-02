@@ -1,10 +1,9 @@
 import random
 
-from django.template.loader import render_to_string
 from pydantic import BaseModel
 
-from .llm_generation import LLMGenerator
-from .models import Exercise, MultipleChoiceExercise, Verb, VerbForm
+from ..models import Exercise, MultipleChoiceExercise, Verb, VerbForm
+from .llm_generation import LLMGenerator, render_prompt
 
 
 class UnsupportedExerciseTypeError(Exception):
@@ -67,8 +66,8 @@ class ExerciseGenerator(LLMGenerator):
         return verb_form, variant, alternative_variants
 
     def _build_prompt(self, verb_form, variant, alternative_variants):
-        return render_to_string(
-            "verbs/prompts/multiple_choice_exercise_prompt.txt",
+        return render_prompt(
+            "multiple_choice_exercise_prompt.txt",
             {
                 "base": verb_form.verb.base,
                 "form_type_label": verb_form.get_type_display().lower(),

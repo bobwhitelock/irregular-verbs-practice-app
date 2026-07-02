@@ -1,8 +1,17 @@
 import json
+from pathlib import Path
 
+from django.template import Context, Template
 from pydantic import ValidationError as PydanticValidationError
 
 from .llm_model import MODEL
+
+PROMPTS_DIR = Path(__file__).parent / "prompts"
+
+
+def render_prompt(filename, context):
+    template = Template((PROMPTS_DIR / filename).read_text())
+    return template.render(Context(context))
 
 
 class ValidationError(Exception):

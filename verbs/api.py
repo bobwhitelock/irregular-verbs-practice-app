@@ -2,8 +2,8 @@ import random
 
 from ninja import NinjaAPI, Schema
 
-from .exercise_generation import ExerciseGenerator, UnsupportedExerciseTypeError
-from .feedback_generation import FeedbackGenerator
+from .ai.exercise_generation import ExerciseGenerator, UnsupportedExerciseTypeError
+from .ai.feedback_generation import FeedbackGenerator
 from .models import Exercise, ExerciseAttempt, MultipleChoiceExercise
 
 api = NinjaAPI()

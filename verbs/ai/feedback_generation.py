@@ -1,9 +1,8 @@
 import re
 
-from django.template.loader import render_to_string
 from pydantic import BaseModel
 
-from .llm_generation import LLMGenerator, ValidationError
+from .llm_generation import LLMGenerator, ValidationError, render_prompt
 
 # One or two sentences, each starting with a capital letter and ending with
 # a period. An optional opening/closing quote mark is allowed around the
@@ -40,8 +39,8 @@ class FeedbackGenerator(LLMGenerator):
             )
             if choice != selected_choice
         ]
-        return render_to_string(
-            "verbs/prompts/feedback_prompt.txt",
+        return render_prompt(
+            "feedback_prompt.txt",
             {
                 "sentence_pre": exercise.sentence_pre,
                 "sentence_post": exercise.sentence_post,
