@@ -3,6 +3,7 @@ import type {
   Difficulty,
   ExerciseType,
   MultipleChoiceExercise,
+  Progress,
   Status,
 } from './types'
 
@@ -42,4 +43,8 @@ export function generateExercise(
 
 export function submitAttempt(exerciseId: number, answer: string): Promise<AttemptResult> {
   return postJSON('/api/attempt', { exercise_id: exerciseId, answer })
+}
+
+export function getProgress(): Promise<Progress> {
+  return getJSON('/api/progress')
 }
