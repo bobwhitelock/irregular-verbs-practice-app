@@ -1,0 +1,45 @@
+# https://taskfile.dev
+
+version: '3'
+
+interval: 500ms
+
+# Prefix output with the name of the task that is running - most useful when
+# tasks have `deps`, as these run in parallel and so their output can get
+# interleaved. For interactive tasks make sure to add `interactive: true` so
+# their output does not get messed up by this.
+output: prefixed
+
+tasks:
+  default:
+    desc: "List available tasks (tasks without description are internal and not shown)"
+    # Strictly speaking this isn't really interactive, but this makes the output nicer.
+    interactive: true
+    cmd: task --list --sort alphanumeric
+
+  setup:
+    desc: "Install dependencies and run database migrations"
+    cmds:
+      - uv sync
+      - uv run python manage.py migrate
+      - npm install --prefix frontend
+
+  start:
+    desc: "Start the backend and frontend dev servers"
+    deps:
+      - start:backend
+      - start:frontend
+
+  start:backend:
+    cmds:
+      - uv run python manage.py runserver
+
+  start:frontend:
+    cmds:
+      - npm run dev --prefix frontend
+
+  test:
+    desc: "Run the test suite"
+    cmds:
+      # TODO: no automated tests written yet.
+      - echo "TODO"
