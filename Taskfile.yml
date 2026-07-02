@@ -18,7 +18,7 @@ tasks:
     cmd: task --list --sort alphanumeric
 
   setup:
-    desc: "Install dependencies and run database migrations"
+    desc: "Run all necessary dev setup steps for both backend and frontend"
     cmds:
       - uv sync
       - uv run python manage.py migrate
