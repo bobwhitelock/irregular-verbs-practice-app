@@ -1,6 +1,5 @@
 import json
 import math
-import re
 from pathlib import Path
 
 import openai
@@ -46,24 +45,14 @@ class LLMRateLimitedError(LLMProviderError):
         super().__init__(message)
 
 
-RETRY_AFTER_PATTERN = re.compile(r"retry in ([\d.]+)\s*s", re.IGNORECASE)
-
-
 def _wrap_provider_error(error):
     # OpenAI-compatible providers (e.g. Groq) expose a structured HTTP
-    # Retry-After header - more reliable than parsing message text.
+    # Retry-After header for rate limits - no message text parsing needed.
     if isinstance(error, openai.RateLimitError):
         retry_after = error.response.headers.get("retry-after")
         return LLMRateLimitedError(
             retry_after_seconds=math.ceil(float(retry_after)) if retry_after else None
         )
-
-    text = str(error)
-    match = RETRY_AFTER_PATTERN.search(text)
-    if match:
-        return LLMRateLimitedError(retry_after_seconds=math.ceil(float(match.group(1))))
-    if "quota" in text.lower() or "rate limit" in text.lower():
-        return LLMRateLimitedError()
     return LLMProviderError("There was an error contacting the AI service.")
 
 

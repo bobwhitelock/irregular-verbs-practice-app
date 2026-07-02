@@ -98,11 +98,6 @@
   margin-top: 16px;
 }
 
-.exercise-form button[type='submit']:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 .error {
   margin-top: 16px;
   color: #d1352b;
@@ -231,5 +226,4 @@
 
 .attempts-table td.result {
   margin: 0;
-  font-weight: 600;
 }
