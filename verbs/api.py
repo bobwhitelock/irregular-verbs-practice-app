@@ -5,6 +5,7 @@ from ninja import NinjaAPI, Schema
 
 from .ai.exercise_generation import ExerciseGenerator, UnsupportedExerciseTypeError
 from .ai.feedback_generation import FeedbackGenerator
+from .ai.llm_generation import LLMProviderError, LLMRateLimitedError
 from .ai.llm_model import MODEL
 from .models import Exercise, ExerciseAttempt, MultipleChoiceExercise
 from .progress import compute_stats, get_recent_attempts
@@ -60,12 +61,19 @@ class ErrorOut(Schema):
     detail: str
 
 
-@api.post("/session", response={200: MultipleChoiceExerciseOut, 422: ErrorOut})
+@api.post(
+    "/session",
+    response={200: MultipleChoiceExerciseOut, 422: ErrorOut, 429: ErrorOut, 502: ErrorOut},
+)
 def start_session(request, payload: SessionRequest):
     try:
         return ExerciseGenerator().generate(payload.exercise_type, payload.difficulty)
     except UnsupportedExerciseTypeError as error:
         return 422, {"detail": str(error)}
+    except LLMRateLimitedError as error:
+        return 429, {"detail": str(error)}
+    except LLMProviderError as error:
+        return 502, {"detail": str(error)}
 
 
 class AttemptRequest(Schema):
@@ -79,7 +87,10 @@ class AttemptOut(Schema):
     feedback: str | None = None
 
 
-@api.post("/attempt", response={200: AttemptOut, 404: ErrorOut})
+@api.post(
+    "/attempt",
+    response={200: AttemptOut, 404: ErrorOut, 429: ErrorOut, 502: ErrorOut},
+)
 def submit_attempt(request, payload: AttemptRequest):
     try:
         exercise = MultipleChoiceExercise.objects.select_related("correct_choice").get(
@@ -93,7 +104,12 @@ def submit_attempt(request, payload: AttemptRequest):
 
     feedback = None
     if not is_correct:
-        feedback = FeedbackGenerator().generate(exercise, payload.answer)
+        try:
+            feedback = FeedbackGenerator().generate(exercise, payload.answer)
+        except LLMRateLimitedError as error:
+            return 429, {"detail": str(error)}
+        except LLMProviderError as error:
+            return 502, {"detail": str(error)}
 
     ExerciseAttempt.objects.create(
         exercise=exercise,

@@ -1,6 +1,9 @@
 import json
+import math
+import re
 from pathlib import Path
 
+import llm
 from django.template import Context, Template
 from pydantic import ValidationError as PydanticValidationError
 
@@ -30,6 +33,32 @@ class GenerationFailed(Exception):
     """The LLM still hadn't produced a valid response after all retries."""
 
 
+class LLMProviderError(Exception):
+    """The LLM provider itself failed (network, auth, rate limit, etc.)."""
+
+
+class LLMRateLimitedError(LLMProviderError):
+    def __init__(self, retry_after_seconds=None):
+        self.retry_after_seconds = retry_after_seconds
+        message = "The AI provider is rate limited."
+        if retry_after_seconds is not None:
+            message += f" Try again in {retry_after_seconds} seconds."
+        super().__init__(message)
+
+
+RETRY_AFTER_PATTERN = re.compile(r"retry in ([\d.]+)\s*s", re.IGNORECASE)
+
+
+def _wrap_provider_error(error):
+    text = str(error)
+    match = RETRY_AFTER_PATTERN.search(text)
+    if match:
+        return LLMRateLimitedError(retry_after_seconds=math.ceil(float(match.group(1))))
+    if "quota" in text.lower() or "rate limit" in text.lower():
+        return LLMRateLimitedError()
+    return LLMProviderError("There was an error contacting the AI service.")
+
+
 class LLMGenerator:
     MAX_ATTEMPTS = 3
     SCHEMA = None
@@ -43,9 +72,17 @@ class LLMGenerator:
         conversation = self.model.conversation()
 
         for attempt in range(1, self.MAX_ATTEMPTS + 1):
-            response = conversation.prompt(prompt, schema=self.SCHEMA)
             try:
-                return self._validate(response.text())
+                # response.text() - not just .prompt() - is what actually
+                # forces the (lazy) request to execute, so ModelError only
+                # ever surfaces here, not from .prompt() itself.
+                text = conversation.prompt(prompt, schema=self.SCHEMA).text()
+            except llm.ModelError as error:
+                # Not worth retrying - a rate limit or auth failure will just
+                # fail the same way again, unlike an invalid-response retry.
+                raise _wrap_provider_error(error) from error
+            try:
+                return self._validate(text)
             except ValidationError as error:
                 if attempt == self.MAX_ATTEMPTS:
                     raise GenerationFailed(str(error)) from error
