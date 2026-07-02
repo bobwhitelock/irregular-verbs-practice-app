@@ -1,6 +1,6 @@
 from ninja import Router, Schema
 
-from ..ai.llm_model import MODEL
+from ..ai import llm_model
 
 router = Router()
 
@@ -11,4 +11,4 @@ class StatusOut(Schema):
 
 @router.get("/status", response=StatusOut)
 def get_status(request):
-    return {"stub_mode": MODEL.is_stub}
+    return {"stub_mode": llm_model.MODEL.is_stub}

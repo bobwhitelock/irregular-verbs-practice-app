@@ -6,7 +6,7 @@ import openai
 from django.template import Context, Template
 from pydantic import ValidationError as PydanticValidationError
 
-from .llm_model import MODEL
+from . import llm_model
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
@@ -53,7 +53,7 @@ class LLMGenerator:
     SCHEMA = None  # Override in subclasses.
 
     def __init__(self, model=None):
-        self.model = model or MODEL
+        self.model = model or llm_model.MODEL
 
     def _generate_valid_response(self, prompt):
         # We do any retries within a conversation, so the model can see
