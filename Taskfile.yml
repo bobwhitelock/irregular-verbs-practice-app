@@ -39,7 +39,6 @@ tasks:
       - npm run dev --prefix frontend
 
   test:
-    desc: "Run the test suite"
+    desc: "Run the test suite (with coverage reported at end)"
     cmds:
-      # TODO: no automated tests written yet.
-      - echo "TODO"
+      - uv run pytest
