@@ -1,6 +1,6 @@
 import pytest
 
-from verbs.ai import llm_generation
+from verbs.ai import llm_generator
 from verbs.ai.llm_model import StubModel
 
 from .fakes import FakeConversation
@@ -12,7 +12,7 @@ def stub_model(monkeypatch):
     of whether the real environment has an API key set, and isolated from
     other tests since StubModel's cursor (last_id) is stateful."""
     model = StubModel()
-    monkeypatch.setattr(llm_generation, "MODEL", model)
+    monkeypatch.setattr(llm_generator, "MODEL", model)
     return model
 
 
@@ -26,7 +26,7 @@ def install_fake_model(monkeypatch):
     def _install(responses):
         model = StubModel()
         model.conversation = lambda: FakeConversation(responses)
-        monkeypatch.setattr(llm_generation, "MODEL", model)
+        monkeypatch.setattr(llm_generator, "MODEL", model)
         return model
 
     return _install

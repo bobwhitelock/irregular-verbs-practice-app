@@ -16,11 +16,11 @@ def render_prompt(filename, context):
     return template.render(Context(context))
 
 
-class LlmOutputValidationError(Exception):
+class LLMOutputValidationError(Exception):
     """A failed step in the response validation sequence."""
 
 
-class GenerationFailed(Exception):
+class LLMGenerationFailed(Exception):
     """The LLM still hadn't produced a valid response after all retries."""
 
 
@@ -39,7 +39,7 @@ class LLMRateLimitedError(LLMProviderError):
 
 def _wrap_provider_error(error):
     # OpenAI-compatible providers (e.g. Groq) expose a structured HTTP
-    # Retry-After header for rate limits - no message text parsing needed.
+    # Retry-After header for rate limits.
     if isinstance(error, openai.RateLimitError):
         retry_after = error.response.headers.get("retry-after")
         return LLMRateLimitedError(
@@ -50,7 +50,7 @@ def _wrap_provider_error(error):
 
 class LLMGenerator:
     MAX_ATTEMPTS = 3
-    SCHEMA = None
+    SCHEMA = None  # Override in subclasses.
 
     def __init__(self, model=None):
         self.model = model or MODEL
@@ -62,9 +62,6 @@ class LLMGenerator:
 
         for attempt in range(1, self.MAX_ATTEMPTS + 1):
             try:
-                # response.text() - not just .prompt() - is what actually
-                # forces the (lazy) request to execute, so ModelError only
-                # ever surfaces here, not from .prompt() itself.
                 text = conversation.prompt(prompt, schema=self.SCHEMA).text()
             except openai.OpenAIError as error:
                 # Not worth retrying - a rate limit or auth failure will just
@@ -72,9 +69,9 @@ class LLMGenerator:
                 raise _wrap_provider_error(error) from error
             try:
                 return self._validate(text)
-            except LlmOutputValidationError as error:
+            except LLMOutputValidationError as error:
                 if attempt == self.MAX_ATTEMPTS:
-                    raise GenerationFailed(str(error)) from error
+                    raise LLMGenerationFailed(str(error)) from error
                 prompt = (
                     f"That response was invalid: {error}\n\n"
                     "Please try again, returning valid JSON matching the schema."
@@ -89,13 +86,13 @@ class LLMGenerator:
         try:
             return json.loads(text)
         except json.JSONDecodeError as error:
-            raise LlmOutputValidationError(str(error)) from error
+            raise LLMOutputValidationError(str(error)) from error
 
     def _validate_matches_schema(self, data):
         try:
             return self.SCHEMA.model_validate(data)
         except PydanticValidationError as error:
-            raise LlmOutputValidationError(str(error)) from error
+            raise LLMOutputValidationError(str(error)) from error
 
     def _validate_extra(self, validated):
         """Hook for subclasses to add further validation steps."""

@@ -1,7 +1,7 @@
 import pytest
 
-from verbs.ai.feedback_generation import FeedbackGenerator, FeedbackSchema
-from verbs.ai.llm_generation import LlmOutputValidationError
+from verbs.ai.feedback_generator import FeedbackGenerator, FeedbackSchema
+from verbs.ai.llm_generator import LLMOutputValidationError
 
 
 @pytest.mark.parametrize(
@@ -24,7 +24,7 @@ def test_validate_extra_enforces_sentence_format(feedback, valid):
     if valid:
         assert generator._validate_extra(validated) is validated
     else:
-        with pytest.raises(LlmOutputValidationError):
+        with pytest.raises(LLMOutputValidationError):
             generator._validate_extra(validated)
 
 

@@ -3,20 +3,7 @@ import re
 from pydantic import BaseModel
 
 from ..models import Exercise, MultipleChoiceExercise, VerbForm
-from .llm_generation import LLMGenerator, LlmOutputValidationError, render_prompt
-
-
-class UnsupportedExerciseTypeError(Exception):
-    def __init__(self, exercise_type):
-        self.exercise_type = exercise_type
-        super().__init__(f"Unsupported exercise type: {exercise_type}")
-
-
-# Prompts ask for a single lowercase verb form (e.g. "gone"), so anything
-# else is almost certainly the model returning a full sentence or other
-# garbage instead. Hyphens are allowed for verbs like "re-prove".
-SINGLE_LOWERCASE_WORD = re.compile(r"^[a-z]+(-[a-z]+)*$")
-
+from .llm_generator import LLMGenerator, LLMOutputValidationError, render_prompt
 
 # Fixed, verb-agnostic sentence used in stub mode, keyed by form type.
 STUB_SENTENCES_BY_FORM_TYPE = {
@@ -24,13 +11,16 @@ STUB_SENTENCES_BY_FORM_TYPE = {
     VerbForm.Type.GERUND: ("I used to really like", "."),
 }
 
-# The label (not the value) is what's actually rendered into the prompt -
-# see the "the {{ form_type_label }} of the verb" part of
-# multiple_choice_exercise_prompt.txt, which renders get_type_display().
-# Labels are inherently unique per type, unlike variant text (e.g. "cut" is
-# both the past simple and past participle of "cut" itself), so matching on
-# this avoids any ambiguity.
+# Hyphens are allowed for verbs like "re-prove".
+SINGLE_LOWERCASE_WORD = re.compile(r"^[a-z]+(-[a-z]+)*$")
+
 FORM_TYPE_BY_LABEL = {choice.label.lower(): choice for choice in VerbForm.Type}
+
+
+class UnsupportedExerciseTypeError(Exception):
+    def __init__(self, exercise_type):
+        self.exercise_type = exercise_type
+        super().__init__(f"Unsupported exercise type: {exercise_type}")
 
 
 class MultipleChoiceExerciseSchema(BaseModel):
@@ -86,7 +76,9 @@ class ExerciseGenerator(LLMGenerator):
     def _select_verb_form_and_variant(self, difficulty):
         rarity, form_type = self.model.select_rarity_and_form_type(difficulty)
         verb_form = self.model.select_verb_form(rarity, form_type)
-        variant, alternative_variants = self.model.select_variant(verb_form)
+        variants = list(verb_form.variants.all())
+        variant = self.model.choose_variant(variants)
+        alternative_variants = [v for v in variants if v.pk != variant.pk]
         return verb_form, variant, alternative_variants
 
     def _build_prompt(self, verb_form, variant, alternative_variants):
@@ -109,26 +101,26 @@ class ExerciseGenerator(LLMGenerator):
         choices = [self._correct_choice, *incorrect_choices]
 
         if len(set(choices)) != len(choices):
-            raise LlmOutputValidationError(
+            raise LLMOutputValidationError(
                 "Choices must all be distinct from each other and the correct "
                 f"answer: {choices!r}"
             )
 
         ambiguous = self._alternative_variants.intersection(incorrect_choices)
         if ambiguous:
-            raise LlmOutputValidationError(
+            raise LLMOutputValidationError(
                 "Incorrect choices must not be other valid forms of the correct "
                 f"answer: {ambiguous!r}"
             )
 
         for choice in incorrect_choices:
             if not SINGLE_LOWERCASE_WORD.match(choice):
-                raise LlmOutputValidationError(
+                raise LLMOutputValidationError(
                     f"Choice must be a single lowercase word: {choice!r}"
                 )
 
         if not validated.sentence_pre.strip() or not validated.sentence_post.strip():
-            raise LlmOutputValidationError(
+            raise LLMOutputValidationError(
                 "Sentence fragments must not be empty: "
                 f"sentence_pre={validated.sentence_pre!r}, "
                 f"sentence_post={validated.sentence_post!r}"
@@ -139,7 +131,7 @@ class ExerciseGenerator(LLMGenerator):
             correct_choice in validated.sentence_pre.lower()
             or correct_choice in validated.sentence_post.lower()
         ):
-            raise LlmOutputValidationError(
+            raise LLMOutputValidationError(
                 "Correct answer must not appear in the surrounding sentence: "
                 f"{self._correct_choice!r}"
             )

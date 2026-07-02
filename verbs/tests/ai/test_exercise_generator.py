@@ -1,7 +1,20 @@
 import pytest
 
-from verbs.ai.exercise_generation import ExerciseGenerator, MultipleChoiceExerciseSchema
-from verbs.ai.llm_generation import LlmOutputValidationError
+from verbs.ai.exercise_generator import ExerciseGenerator, MultipleChoiceExerciseSchema
+from verbs.ai.llm_generator import LLMOutputValidationError
+from verbs.models import Exercise
+
+
+@pytest.mark.django_db
+def test_select_verb_form_and_variant_excludes_chosen_from_alternatives(stub_model):
+    generator = ExerciseGenerator()
+
+    verb_form, variant, alternatives = generator._select_verb_form_and_variant(
+        Exercise.Difficulty.EASY
+    )
+
+    assert variant not in alternatives
+    assert set(alternatives) == set(verb_form.variants.exclude(pk=variant.pk))
 
 
 def _schema(incorrect_1, incorrect_2, incorrect_3, sentence_pre="I", sentence_post="."):
@@ -44,5 +57,5 @@ def test_validate_extra(
     if expected_error is None:
         assert generator._validate_extra(validated) is validated
     else:
-        with pytest.raises(LlmOutputValidationError, match=expected_error):
+        with pytest.raises(LLMOutputValidationError, match=expected_error):
             generator._validate_extra(validated)

@@ -4,7 +4,7 @@ import pytest
 
 from verbs.models import ExerciseAttempt, MultipleChoiceExercise
 
-from .fakes import auth_error, rate_limit_error
+from ..fakes import auth_error, rate_limit_error
 
 
 def _generate_exercise(client):

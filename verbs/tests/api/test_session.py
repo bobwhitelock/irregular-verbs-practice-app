@@ -4,7 +4,7 @@ import pytest
 
 from verbs.models import Exercise, MultipleChoiceExercise, Verb, VerbForm
 
-from .fakes import auth_error, rate_limit_error
+from ..fakes import auth_error, rate_limit_error
 
 
 @pytest.mark.django_db
@@ -21,7 +21,9 @@ def test_session_generates_deterministic_exercise_via_stub(client, stub_model):
     # Stub mode's easy difficulty always tests the first (lowest pk) common
     # past-simple verb form, via a fresh, deterministic cursor.
     expected_verb_form = (
-        VerbForm.objects.filter(verb__rarity=Verb.Rarity.COMMON, type=VerbForm.Type.PAST_SIMPLE)
+        VerbForm.objects.filter(
+            verb__rarity=Verb.Rarity.COMMON, type=VerbForm.Type.PAST_SIMPLE
+        )
         .order_by("pk")
         .first()
     )
@@ -87,4 +89,6 @@ def test_session_returns_502_for_generic_provider_error(client, install_fake_mod
     )
 
     assert response.status_code == 502
-    assert response.json() == {"detail": "There was an error contacting the AI service."}
+    assert response.json() == {
+        "detail": "There was an error contacting the AI service."
+    }
