@@ -16,16 +16,8 @@ def render_prompt(filename, context):
     return template.render(Context(context))
 
 
-class ValidationError(Exception):
-    """Base class for a failed step in the response validation sequence."""
-
-
-class InvalidJSONError(ValidationError):
-    pass
-
-
-class SchemaValidationError(ValidationError):
-    pass
+class LlmOutputValidationError(Exception):
+    """A failed step in the response validation sequence."""
 
 
 class GenerationFailed(Exception):
@@ -80,7 +72,7 @@ class LLMGenerator:
                 raise _wrap_provider_error(error) from error
             try:
                 return self._validate(text)
-            except ValidationError as error:
+            except LlmOutputValidationError as error:
                 if attempt == self.MAX_ATTEMPTS:
                     raise GenerationFailed(str(error)) from error
                 prompt = (
@@ -97,13 +89,13 @@ class LLMGenerator:
         try:
             return json.loads(text)
         except json.JSONDecodeError as error:
-            raise InvalidJSONError(str(error)) from error
+            raise LlmOutputValidationError(str(error)) from error
 
     def _validate_matches_schema(self, data):
         try:
             return self.SCHEMA.model_validate(data)
         except PydanticValidationError as error:
-            raise SchemaValidationError(str(error)) from error
+            raise LlmOutputValidationError(str(error)) from error
 
     def _validate_extra(self, validated):
         """Hook for subclasses to add further validation steps."""

@@ -3,13 +3,19 @@ import re
 from pydantic import BaseModel
 
 from ..models import Exercise, MultipleChoiceExercise, VerbForm
-from .llm_generation import LLMGenerator, render_prompt
+from .llm_generation import LLMGenerator, LlmOutputValidationError, render_prompt
 
 
 class UnsupportedExerciseTypeError(Exception):
     def __init__(self, exercise_type):
         self.exercise_type = exercise_type
         super().__init__(f"Unsupported exercise type: {exercise_type}")
+
+
+# Prompts ask for a single lowercase verb form (e.g. "gone"), so anything
+# else is almost certainly the model returning a full sentence or other
+# garbage instead. Hyphens are allowed for verbs like "re-prove".
+SINGLE_LOWERCASE_WORD = re.compile(r"^[a-z]+(-[a-z]+)*$")
 
 
 # Fixed, verb-agnostic sentence used in stub mode, keyed by form type.
@@ -68,6 +74,11 @@ class ExerciseGenerator(LLMGenerator):
         verb_form, variant, alternative_variants = self._select_verb_form_and_variant(
             difficulty
         )
+        # Stashed on self for _validate_extra to check against - neither is
+        # part of the LLM's schema (both are already decided before the LLM
+        # call), so the shared retry loop has no way to pass them in.
+        self._correct_choice = variant.value
+        self._alternative_variants = {v.value for v in alternative_variants}
         prompt = self._build_prompt(verb_form, variant, alternative_variants)
         data = self._generate_valid_response(prompt)
         return self._save_exercise(verb_form, difficulty, variant, data)
@@ -88,6 +99,52 @@ class ExerciseGenerator(LLMGenerator):
                 "alternative_variants": [v.value for v in alternative_variants],
             },
         )
+
+    def _validate_extra(self, validated):
+        incorrect_choices = [
+            validated.incorrect_choice_1,
+            validated.incorrect_choice_2,
+            validated.incorrect_choice_3,
+        ]
+        choices = [self._correct_choice, *incorrect_choices]
+
+        if len(set(choices)) != len(choices):
+            raise LlmOutputValidationError(
+                "Choices must all be distinct from each other and the correct "
+                f"answer: {choices!r}"
+            )
+
+        ambiguous = self._alternative_variants.intersection(incorrect_choices)
+        if ambiguous:
+            raise LlmOutputValidationError(
+                "Incorrect choices must not be other valid forms of the correct "
+                f"answer: {ambiguous!r}"
+            )
+
+        for choice in incorrect_choices:
+            if not SINGLE_LOWERCASE_WORD.match(choice):
+                raise LlmOutputValidationError(
+                    f"Choice must be a single lowercase word: {choice!r}"
+                )
+
+        if not validated.sentence_pre.strip() or not validated.sentence_post.strip():
+            raise LlmOutputValidationError(
+                "Sentence fragments must not be empty: "
+                f"sentence_pre={validated.sentence_pre!r}, "
+                f"sentence_post={validated.sentence_post!r}"
+            )
+
+        correct_choice = self._correct_choice.lower()
+        if (
+            correct_choice in validated.sentence_pre.lower()
+            or correct_choice in validated.sentence_post.lower()
+        ):
+            raise LlmOutputValidationError(
+                "Correct answer must not appear in the surrounding sentence: "
+                f"{self._correct_choice!r}"
+            )
+
+        return validated
 
     def _save_exercise(self, verb_form, difficulty, variant, data):
         return MultipleChoiceExercise.objects.create(

@@ -2,7 +2,7 @@ import re
 
 from pydantic import BaseModel
 
-from .llm_generation import LLMGenerator, ValidationError, render_prompt
+from .llm_generation import LLMGenerator, LlmOutputValidationError, render_prompt
 
 # One or two sentences, each starting with a capital letter and ending with
 # a period. An optional opening/closing quote mark is allowed around the
@@ -11,10 +11,6 @@ from .llm_generation import LLMGenerator, ValidationError, render_prompt
 SENTENCE_PATTERN = re.compile(
     r"^[\"'“]?[A-Z][^.]*\.[\"'”]*(?:\s+[\"'“]?[A-Z][^.]*\.[\"'”]*)?$"
 )
-
-
-class TooManySentencesError(ValidationError):
-    pass
 
 
 class FeedbackSchema(BaseModel):
@@ -58,7 +54,7 @@ class FeedbackGenerator(LLMGenerator):
 
     def _validate_extra(self, validated):
         if not SENTENCE_PATTERN.fullmatch(validated.feedback.strip()):
-            raise TooManySentencesError(
+            raise LlmOutputValidationError(
                 "Feedback must be 1-2 sentences, each starting with a capital "
                 f"letter and ending with '.': {validated.feedback!r}"
             )
