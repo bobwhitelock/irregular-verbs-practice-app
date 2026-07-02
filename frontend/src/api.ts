@@ -3,7 +3,16 @@ import type {
   Difficulty,
   ExerciseType,
   MultipleChoiceExercise,
+  Status,
 } from './types'
+
+async function getJSON<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}`)
+  }
+  return response.json()
+}
 
 async function postJSON<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, {
@@ -18,6 +27,10 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
   }
 
   return response.json()
+}
+
+export function getStatus(): Promise<Status> {
+  return getJSON('/api/status')
 }
 
 export function generateExercise(

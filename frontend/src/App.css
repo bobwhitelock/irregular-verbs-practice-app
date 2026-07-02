@@ -5,6 +5,20 @@
   text-align: left;
 }
 
+.stub-mode-badge {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .exercise-form {
   display: flex;
   flex-direction: column;
@@ -76,6 +90,11 @@
   height: 1em;
   margin: 0 4px;
   border-bottom: 2px solid var(--accent);
+}
+
+.verb-hint {
+  color: var(--text);
+  font-size: 0.9em;
 }
 
 .choices {

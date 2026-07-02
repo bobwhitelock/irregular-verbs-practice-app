@@ -12,6 +12,7 @@ export interface MultipleChoiceExercise {
   exercise_type: ExerciseType
   sentence_pre: string
   sentence_post: string
+  base: string
   choices: string[]
 }
 
@@ -19,4 +20,8 @@ export interface AttemptResult {
   is_correct: boolean
   correct_answer: string
   feedback: string | null
+}
+
+export interface Status {
+  stub_mode: boolean
 }

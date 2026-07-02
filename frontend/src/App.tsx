@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
-import { generateExercise, submitAttempt } from './api'
+import { generateExercise, getStatus, submitAttempt } from './api'
 import type {
   AttemptResult,
   Difficulty,
@@ -31,6 +31,13 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [stubMode, setStubMode] = useState(false)
+
+  useEffect(() => {
+    getStatus()
+      .then((status) => setStubMode(status.stub_mode))
+      .catch((err) => console.error('Failed to fetch status:', err))
+  }, [])
 
   async function runGenerate() {
     setLoading(true)
@@ -83,6 +90,7 @@ function App() {
 
   return (
     <main className="app">
+      {stubMode && <p className="stub-mode-badge">Stub mode</p>}
       <h1>Irregular Verbs Practice</h1>
 
       <form className="exercise-form" onSubmit={handleGenerateSubmit}>
@@ -127,6 +135,7 @@ function App() {
           <p className="sentence">
             {exercise.sentence_pre}
             <span className="blank" />
+            <span className="verb-hint"> ({exercise.base})</span>
             {exercise.sentence_post}
           </p>
 

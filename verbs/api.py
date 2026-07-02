@@ -4,9 +4,19 @@ from ninja import NinjaAPI, Schema
 
 from .ai.exercise_generation import ExerciseGenerator, UnsupportedExerciseTypeError
 from .ai.feedback_generation import FeedbackGenerator
+from .ai.llm_model import MODEL
 from .models import Exercise, ExerciseAttempt, MultipleChoiceExercise
 
 api = NinjaAPI()
+
+
+class StatusOut(Schema):
+    stub_mode: bool
+
+
+@api.get("/status", response=StatusOut)
+def get_status(request):
+    return {"stub_mode": MODEL.is_stub}
 
 
 class SessionRequest(Schema):
@@ -20,9 +30,17 @@ class MultipleChoiceExerciseOut(Schema):
     exercise_type: str
     sentence_pre: str
     sentence_post: str
+    # Shown next to the gap as a clue, e.g. "(go)" - matches the README's own
+    # example format, and is essential in stub mode where the sentence itself
+    # is generic and gives no hint which verb is being tested.
+    base: str
     # Correct and incorrect choices shuffled together with no distinguishing
     # field name or fixed position, so the response doesn't reveal the answer.
     choices: list[str]
+
+    @staticmethod
+    def resolve_base(obj):
+        return obj.verb_form.verb.base
 
     @staticmethod
     def resolve_choices(obj):
