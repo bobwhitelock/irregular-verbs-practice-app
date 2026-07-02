@@ -8,5 +8,4 @@ dependencies = [
     "django>=6.0.6",
     "django-ninja>=1.6.2",
     "llm>=0.31",
-    "llm-gemini>=0.32",
 ]

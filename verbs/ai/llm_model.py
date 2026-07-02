@@ -2,11 +2,17 @@ import json
 import os
 import random
 
-import llm
+from llm.default_plugins.openai_models import Chat
 
 from ..models import Exercise, Verb, VerbForm
 
-API_KEY_ENV_VAR = "LLM_GEMINI_KEY"
+API_KEY_ENV_VAR = "GROQ_API_KEY"
+GROQ_API_BASE = "https://api.groq.com/openai/v1"
+# Only gpt-oss-20b/120b get *guaranteed* schema-constrained output on Groq's
+# free tier (https://console.groq.com/docs/structured-outputs) - other free
+# models are best-effort only, so a wrong-shaped response would fall through
+# entirely to our own JSON/schema retry loop instead of being prevented.
+GROQ_MODEL_NAME = "openai/gpt-oss-120b"
 
 # (rarity, form type) pairs eligible for each difficulty.
 DIFFICULTY_ELIGIBLE_FORMS = {
@@ -117,9 +123,25 @@ class StubModel:
 
 
 def get_model():
-    if os.environ.get(API_KEY_ENV_VAR):
-        return RealModel(llm.get_model("gemini-2.5-flash"))
+    key = os.environ.get(API_KEY_ENV_VAR)
+    if key:
+        return RealModel(_build_groq_model(key))
     return StubModel()
+
+
+def _build_groq_model(key):
+    # Constructed directly rather than via the llm-groq plugin (no
+    # schema= support at all) or llm's extra-openai-models.yaml mechanism
+    # (only supports keys via its own stored-keys file, not env vars) - this
+    # keeps key handling consistent with our own env-var-only convention.
+    model = Chat(
+        model_id="groq-chat",
+        model_name=GROQ_MODEL_NAME,
+        api_base=GROQ_API_BASE,
+        supports_schema=True,
+    )
+    model.key = key
+    return model
 
 
 MODEL = get_model()

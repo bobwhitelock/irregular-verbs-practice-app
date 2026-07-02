@@ -3,7 +3,7 @@ import math
 import re
 from pathlib import Path
 
-import llm
+import openai
 from django.template import Context, Template
 from pydantic import ValidationError as PydanticValidationError
 
@@ -50,6 +50,14 @@ RETRY_AFTER_PATTERN = re.compile(r"retry in ([\d.]+)\s*s", re.IGNORECASE)
 
 
 def _wrap_provider_error(error):
+    # OpenAI-compatible providers (e.g. Groq) expose a structured HTTP
+    # Retry-After header - more reliable than parsing message text.
+    if isinstance(error, openai.RateLimitError):
+        retry_after = error.response.headers.get("retry-after")
+        return LLMRateLimitedError(
+            retry_after_seconds=math.ceil(float(retry_after)) if retry_after else None
+        )
+
     text = str(error)
     match = RETRY_AFTER_PATTERN.search(text)
     if match:
@@ -77,7 +85,7 @@ class LLMGenerator:
                 # forces the (lazy) request to execute, so ModelError only
                 # ever surfaces here, not from .prompt() itself.
                 text = conversation.prompt(prompt, schema=self.SCHEMA).text()
-            except llm.ModelError as error:
+            except openai.OpenAIError as error:
                 # Not worth retrying - a rate limit or auth failure will just
                 # fail the same way again, unlike an invalid-response retry.
                 raise _wrap_provider_error(error) from error
