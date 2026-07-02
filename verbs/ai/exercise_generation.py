@@ -1,8 +1,8 @@
-import random
+import re
 
 from pydantic import BaseModel
 
-from ..models import Exercise, MultipleChoiceExercise, Verb, VerbForm
+from ..models import Exercise, MultipleChoiceExercise, VerbForm, VerbFormVariant
 from .llm_generation import LLMGenerator, render_prompt
 
 
@@ -12,6 +12,13 @@ class UnsupportedExerciseTypeError(Exception):
         super().__init__(f"Unsupported exercise type: {exercise_type}")
 
 
+# Fixed, verb-agnostic sentence used in stub mode, keyed by form type.
+STUB_SENTENCES_BY_FORM_TYPE = {
+    VerbForm.Type.PAST_SIMPLE: ("Last week I", "."),
+    VerbForm.Type.GERUND: ("I used to really like", "."),
+}
+
+
 class MultipleChoiceExerciseSchema(BaseModel):
     sentence_pre: str
     sentence_post: str
@@ -19,24 +26,28 @@ class MultipleChoiceExerciseSchema(BaseModel):
     incorrect_choice_2: str
     incorrect_choice_3: str
 
+    @staticmethod
+    def build_stub_response(prompt, model):
+        variant_value = re.search(r'containing "([^"]+)"', prompt).group(1)
+        form_type = VerbFormVariant.objects.get(value=variant_value).verb_form.type
 
-# (rarity, form type) pairs eligible for each difficulty.
-DIFFICULTY_ELIGIBLE_FORMS = {
-    Exercise.Difficulty.EASY: [
-        (Verb.Rarity.COMMON, VerbForm.Type.PAST_SIMPLE),
-    ],
-    Exercise.Difficulty.MEDIUM: [
-        (Verb.Rarity.COMMON, VerbForm.Type.PAST_PARTICIPLE),
-        (Verb.Rarity.COMMON, VerbForm.Type.THIRD_PERSON_SINGULAR),
-        (Verb.Rarity.COMMON, VerbForm.Type.GERUND),
-        (Verb.Rarity.UNCOMMON, VerbForm.Type.PAST_SIMPLE),
-    ],
-    Exercise.Difficulty.HARD: [
-        (Verb.Rarity.UNCOMMON, VerbForm.Type.PAST_PARTICIPLE),
-        (Verb.Rarity.UNCOMMON, VerbForm.Type.THIRD_PERSON_SINGULAR),
-        (Verb.Rarity.UNCOMMON, VerbForm.Type.GERUND),
-    ],
-}
+        sentence_pre, sentence_post = STUB_SENTENCES_BY_FORM_TYPE.get(
+            form_type, ("Last week I", ".")
+        )
+
+        # Same tense as the correct answer, from the next 3 verbs after it -
+        # still driven by the same deterministic last_id cursor.
+        incorrect_choices = [
+            model.next_verb_form(form_type).variants.first().value for _ in range(3)
+        ]
+
+        return {
+            "sentence_pre": sentence_pre,
+            "sentence_post": sentence_post,
+            "incorrect_choice_1": incorrect_choices[0],
+            "incorrect_choice_2": incorrect_choices[1],
+            "incorrect_choice_3": incorrect_choices[2],
+        }
 
 
 class ExerciseGenerator(LLMGenerator):
@@ -54,15 +65,9 @@ class ExerciseGenerator(LLMGenerator):
         return self._save_exercise(verb_form, difficulty, variant, data)
 
     def _select_verb_form_and_variant(self, difficulty):
-        rarity, form_type = random.choice(DIFFICULTY_ELIGIBLE_FORMS[difficulty])
-        verb_form = (
-            VerbForm.objects.filter(verb__rarity=rarity, type=form_type)
-            .order_by("?")
-            .first()
-        )
-        variants = list(verb_form.variants.all())
-        variant = random.choice(variants)
-        alternative_variants = [v for v in variants if v.pk != variant.pk]
+        rarity, form_type = self.model.select_rarity_and_form_type(difficulty)
+        verb_form = self.model.select_verb_form(rarity, form_type)
+        variant, alternative_variants = self.model.select_variant(verb_form)
         return verb_form, variant, alternative_variants
 
     def _build_prompt(self, verb_form, variant, alternative_variants):

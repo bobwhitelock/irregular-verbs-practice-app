@@ -20,6 +20,12 @@ class TooManySentencesError(ValidationError):
 class FeedbackSchema(BaseModel):
     feedback: str
 
+    @staticmethod
+    def build_stub_response(prompt, model):
+        match = re.search(r"- (.+) \(correct\)", prompt)
+        correct_choice = match.group(1) if match else "____"
+        return {"feedback": f"The correct answer is {correct_choice}."}
+
 
 class FeedbackGenerator(LLMGenerator):
     SCHEMA = FeedbackSchema
