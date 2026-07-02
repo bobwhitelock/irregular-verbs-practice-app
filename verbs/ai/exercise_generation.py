@@ -2,7 +2,7 @@ import re
 
 from pydantic import BaseModel
 
-from ..models import Exercise, MultipleChoiceExercise, VerbForm, VerbFormVariant
+from ..models import Exercise, MultipleChoiceExercise, VerbForm
 from .llm_generation import LLMGenerator, render_prompt
 
 
@@ -18,6 +18,14 @@ STUB_SENTENCES_BY_FORM_TYPE = {
     VerbForm.Type.GERUND: ("I used to really like", "."),
 }
 
+# The label (not the value) is what's actually rendered into the prompt -
+# see the "the {{ form_type_label }} of the verb" part of
+# multiple_choice_exercise_prompt.txt, which renders get_type_display().
+# Labels are inherently unique per type, unlike variant text (e.g. "cut" is
+# both the past simple and past participle of "cut" itself), so matching on
+# this avoids any ambiguity.
+FORM_TYPE_BY_LABEL = {choice.label.lower(): choice for choice in VerbForm.Type}
+
 
 class MultipleChoiceExerciseSchema(BaseModel):
     sentence_pre: str
@@ -28,8 +36,8 @@ class MultipleChoiceExerciseSchema(BaseModel):
 
     @staticmethod
     def build_stub_response(prompt, model):
-        variant_value = re.search(r'containing "([^"]+)"', prompt).group(1)
-        form_type = VerbFormVariant.objects.get(value=variant_value).verb_form.type
+        label = re.search(r'the ([a-z ]+) of the verb "to ', prompt).group(1)
+        form_type = FORM_TYPE_BY_LABEL[label]
 
         sentence_pre, sentence_post = STUB_SENTENCES_BY_FORM_TYPE.get(
             form_type, ("Last week I", ".")
