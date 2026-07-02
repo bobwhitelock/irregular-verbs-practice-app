@@ -1,121 +1,172 @@
 import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import type { FormEvent } from 'react'
 import './App.css'
+import { generateExercise, submitAttempt } from './api'
+import type {
+  AttemptResult,
+  Difficulty,
+  ExerciseType,
+  MultipleChoiceExercise,
+} from './types'
+
+const DIFFICULTIES: { value: Difficulty; label: string }[] = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'hard', label: 'Hard' },
+]
+
+const EXERCISE_TYPES: { value: ExerciseType; label: string; supported: boolean }[] = [
+  { value: 'multiple_choice', label: 'Multiple choice', supported: true },
+  { value: 'fill_blank', label: 'Fill in the blank', supported: false },
+  { value: 'rewrite_sentence', label: 'Rewrite sentence', supported: false },
+  { value: 'free_text', label: 'Free text', supported: false },
+]
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy')
+  const [exerciseType, setExerciseType] = useState<ExerciseType>('multiple_choice')
+  const [exercise, setExercise] = useState<MultipleChoiceExercise | null>(null)
+  const [selectedChoice, setSelectedChoice] = useState<string | null>(null)
+  const [attemptResult, setAttemptResult] = useState<AttemptResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function runGenerate() {
+    setLoading(true)
+    setError(null)
+    setExercise(null)
+    setSelectedChoice(null)
+    setAttemptResult(null)
+
+    try {
+      setExercise(await generateExercise(difficulty, exerciseType))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleGenerateSubmit(event: FormEvent) {
+    event.preventDefault()
+    runGenerate()
+  }
+
+  async function handleSubmitAnswer() {
+    if (!exercise || !selectedChoice) return
+
+    setSubmitting(true)
+    setError(null)
+
+    try {
+      setAttemptResult(await submitAttempt(exercise.id, selectedChoice))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function choiceClassName(choice: string): string {
+    if (!attemptResult) {
+      return `choice${choice === selectedChoice ? ' selected' : ''}`
+    }
+    if (choice === attemptResult.correct_answer) {
+      return 'choice correct'
+    }
+    if (choice === selectedChoice) {
+      return 'choice incorrect'
+    }
+    return 'choice'
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <main className="app">
+      <h1>Irregular Verbs Practice</h1>
+
+      <form className="exercise-form" onSubmit={handleGenerateSubmit}>
+        <label>
+          Difficulty
+          <select
+            value={difficulty}
+            onChange={(event) => setDifficulty(event.target.value as Difficulty)}
+          >
+            {DIFFICULTIES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Exercise type
+          <select
+            value={exerciseType}
+            onChange={(event) => setExerciseType(event.target.value as ExerciseType)}
+          >
+            {EXERCISE_TYPES.map((option) => (
+              <option key={option.value} value={option.value} disabled={!option.supported}>
+                {option.label}
+                {option.supported ? '' : ' (coming soon)'}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <button type="submit" disabled={loading}>
+          {loading ? 'Generating…' : 'Generate exercise'}
         </button>
-      </section>
+      </form>
 
-      <div className="ticks"></div>
+      {error && <p className="error">{error}</p>}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {exercise && (
+        <section className="exercise">
+          <p className="sentence">
+            {exercise.sentence_pre}
+            <span className="blank" />
+            {exercise.sentence_post}
+          </p>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <div className="choices">
+            {exercise.choices.map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                className={choiceClassName(choice)}
+                disabled={!!attemptResult}
+                onClick={() => setSelectedChoice(choice)}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+
+          {attemptResult ? (
+            <>
+              <p className={attemptResult.is_correct ? 'result correct' : 'result incorrect'}>
+                {attemptResult.is_correct ? 'Correct!' : 'Not quite.'}
+              </p>
+              {attemptResult.feedback && <p className="feedback">{attemptResult.feedback}</p>}
+              <button type="button" className="next-exercise" onClick={runGenerate}>
+                Next exercise
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="submit-answer"
+              disabled={!selectedChoice || submitting}
+              onClick={handleSubmitAnswer}
+            >
+              {submitting ? 'Submitting…' : 'Submit answer'}
+            </button>
+          )}
+        </section>
+      )}
+    </main>
   )
 }
 

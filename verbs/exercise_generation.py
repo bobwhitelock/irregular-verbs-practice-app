@@ -1,35 +1,16 @@
-import json
 import random
 
-import llm
 from django.template.loader import render_to_string
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
+from .llm_generation import LLMGenerator
 from .models import Exercise, MultipleChoiceExercise, Verb, VerbForm
-
-MODEL = llm.get_model("gemini-2.5-flash")
 
 
 class UnsupportedExerciseTypeError(Exception):
     def __init__(self, exercise_type):
         self.exercise_type = exercise_type
         super().__init__(f"Unsupported exercise type: {exercise_type}")
-
-
-class ExerciseValidationError(Exception):
-    """Base class for a failed step in the response validation sequence."""
-
-
-class InvalidJSONError(ExerciseValidationError):
-    pass
-
-
-class SchemaValidationError(ExerciseValidationError):
-    pass
-
-
-class ExerciseGenerationFailed(Exception):
-    """The LLM still hadn't produced a valid response after all retries."""
 
 
 class MultipleChoiceExerciseSchema(BaseModel):
@@ -59,11 +40,8 @@ DIFFICULTY_ELIGIBLE_FORMS = {
 }
 
 
-class ExerciseGenerator:
-    MAX_ATTEMPTS = 3
-
-    def __init__(self, model=MODEL):
-        self.model = model
+class ExerciseGenerator(LLMGenerator):
+    SCHEMA = MultipleChoiceExerciseSchema
 
     def generate(self, exercise_type, difficulty):
         if exercise_type != Exercise.ExerciseType.MULTIPLE_CHOICE:
@@ -72,7 +50,8 @@ class ExerciseGenerator:
         verb_form, variant, alternative_variants = self._select_verb_form_and_variant(
             difficulty
         )
-        data = self._generate_valid_response(verb_form, variant, alternative_variants)
+        prompt = self._build_prompt(verb_form, variant, alternative_variants)
+        data = self._generate_valid_response(prompt)
         return self._save_exercise(verb_form, difficulty, variant, data)
 
     def _select_verb_form_and_variant(self, difficulty):
@@ -87,22 +66,6 @@ class ExerciseGenerator:
         alternative_variants = [v for v in variants if v.pk != variant.pk]
         return verb_form, variant, alternative_variants
 
-    def _generate_valid_response(self, verb_form, variant, alternative_variants):
-        conversation = self.model.conversation()
-        prompt = self._build_prompt(verb_form, variant, alternative_variants)
-
-        for attempt in range(1, self.MAX_ATTEMPTS + 1):
-            response = conversation.prompt(prompt, schema=MultipleChoiceExerciseSchema)
-            try:
-                return self._validate(response.text())
-            except ExerciseValidationError as error:
-                if attempt == self.MAX_ATTEMPTS:
-                    raise ExerciseGenerationFailed(str(error)) from error
-                prompt = (
-                    f"That response was invalid: {error}\n\n"
-                    "Please try again, returning valid JSON matching the schema."
-                )
-
     def _build_prompt(self, verb_form, variant, alternative_variants):
         return render_to_string(
             "verbs/prompts/multiple_choice_exercise_prompt.txt",
@@ -113,22 +76,6 @@ class ExerciseGenerator:
                 "alternative_variants": [v.value for v in alternative_variants],
             },
         )
-
-    def _validate(self, text):
-        data = self._validate_is_json(text)
-        return self._validate_matches_schema(data)
-
-    def _validate_is_json(self, text):
-        try:
-            return json.loads(text)
-        except json.JSONDecodeError as error:
-            raise InvalidJSONError(str(error)) from error
-
-    def _validate_matches_schema(self, data):
-        try:
-            return MultipleChoiceExerciseSchema.model_validate(data)
-        except ValidationError as error:
-            raise SchemaValidationError(str(error)) from error
 
     def _save_exercise(self, verb_form, difficulty, variant, data):
         return MultipleChoiceExercise.objects.create(

@@ -1,0 +1,12 @@
+{% autoescape off %}You are giving feedback on exercises for practicing irregular English verbs.
+
+The user had to select an entry to fill in the blank in the sentence:
+
+{{ sentence_pre }} ____ {{ sentence_post }}
+
+They were given the options:
+- {{ correct_choice }} (correct)
+- {{ selected_choice }} (what they selected)
+{% for choice in other_choices %}- {{ choice }}
+{% endfor %}
+Please give a brief explanation of why their answer is incorrect, and something that might help them remember the correct answer, like a rule, pneumonic, or verb that follows a similar verb. Limit your feedback to 2 sentences maximum (you can just give 1 if that is all that you need, concision is valuable).{% endautoescape %}
