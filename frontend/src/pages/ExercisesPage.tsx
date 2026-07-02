@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { generateExercise, submitAttempt } from '../api'
 import type {
@@ -53,9 +53,17 @@ function ExercisesPage() {
     }
   }
 
-  // Generate the first exercise whenever the settings in the URL change.
+  // Generate the first exercise whenever the settings in the URL change. The
+  // ref guards against StrictMode's dev-mode double-invoke firing this twice
+  // per navigation, which would otherwise double real (paid, rate-limited)
+  // LLM calls - refs survive StrictMode's simulated remount, so the second
+  // invocation for the same key is detected and skipped.
+  const generatedKeyRef = useRef<string | null>(null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
+    const key = `${difficulty}:${exerciseType}`
+    if (generatedKeyRef.current === key) return
+    generatedKeyRef.current = key
     runGenerate()
   }, [difficulty, exerciseType])
 
