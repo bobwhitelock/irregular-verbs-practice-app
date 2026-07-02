@@ -5,6 +5,15 @@
   text-align: left;
 }
 
+.practice-header {
+  margin-bottom: 16px;
+}
+
+.practice-header a {
+  color: var(--text);
+  font-size: 14px;
+}
+
 .stub-mode-badge {
   display: inline-block;
   margin: 0 0 12px;
@@ -62,6 +71,11 @@
   color: var(--text-h);
 }
 
+.next-exercise {
+  display: block;
+  margin-top: 16px;
+}
+
 .exercise-form button[type='submit']:disabled {
   cursor: default;
   opacity: 0.6;
@@ -93,6 +107,7 @@
 }
 
 .verb-hint {
+  margin: 0 4px 0 0;
   color: var(--text);
   font-size: 0.9em;
 }
