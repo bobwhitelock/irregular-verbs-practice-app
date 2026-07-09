@@ -59,7 +59,6 @@ function ExercisesPage() {
   // LLM calls - refs survive StrictMode's simulated remount, so the second
   // invocation for the same key is detected and skipped.
   const generatedKeyRef = useRef<string | null>(null)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const key = `${difficulty}:${exerciseType}`
     if (generatedKeyRef.current === key) return
